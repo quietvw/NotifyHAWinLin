@@ -10,6 +10,7 @@ DefaultGroupName=NotifyHAWinLin
 PrivilegesRequired=admin
 OutputDir=..\..\dist\windows
 OutputBaseFilename=NotifyHAWinLin-setup
+ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 UninstallDisplayIcon={app}\notifyhawinlin.exe
 SolidCompression=yes
