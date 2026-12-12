@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NotifyHAWinLin
+Comment=Configure the Home Assistant MQTT notifier
+Exec=/usr/bin/notifyhawinlin --gui
+Terminal=false
+Categories=Settings;System;

@@ -1,0 +1,10 @@
+{
+  "broker_host": "homeassistant.local",
+  "broker_port": 1883,
+  "username": "mqtt-user",
+  "password": "change-me",
+  "tls": false,
+  "computer_name": "",
+  "topic": "",
+  "client_id": ""
+}

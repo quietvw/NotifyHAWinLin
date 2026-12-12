@@ -1,0 +1,104 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test ./...
+      - run: go vet ./...
+      - name: Build Debian package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then version="0.0.0"; fi
+          root="$RUNNER_TEMP/pkg"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/etc/notifyhawinlin" "$root/lib/systemd/system" "$root/usr/share/applications"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$root/usr/bin/notifyhawinlin" ./cmd/notifyhawinlin
+          cp config.example.json "$root/etc/notifyhawinlin/config.json"
+          cp packaging/linux/notifyhawinlin.service "$root/lib/systemd/system/notifyhawinlin.service"
+          cp packaging/linux/notifyhawinlin.desktop "$root/usr/share/applications/notifyhawinlin.desktop"
+          chmod 0755 "$root/usr/bin/notifyhawinlin"
+          chmod 0600 "$root/etc/notifyhawinlin/config.json"
+          cat >"$root/DEBIAN/control" <<EOF
+          Package: notifyhawinlin
+          Version: $version
+          Section: net
+          Priority: optional
+          Architecture: amd64
+          Depends: adduser, systemd
+          Maintainer: quietvw
+          Description: Publish the booted operating system to Home Assistant over MQTT
+          EOF
+          cat >"$root/DEBIAN/postinst" <<'EOF'
+          #!/bin/sh
+          set -e
+          if ! getent passwd notifyhawinlin >/dev/null; then
+            adduser --system --group --no-create-home --disabled-login notifyhawinlin
+          fi
+          chown root:notifyhawinlin /etc/notifyhawinlin/config.json
+          chmod 0640 /etc/notifyhawinlin/config.json
+          chmod 0755 /usr/share/applications/notifyhawinlin.desktop
+          systemctl daemon-reload
+          systemctl enable --now notifyhawinlin.service
+          EOF
+          cat >"$root/DEBIAN/prerm" <<'EOF'
+          #!/bin/sh
+          set -e
+          if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+            systemctl disable --now notifyhawinlin.service || true
+          fi
+          EOF
+          cat >"$root/DEBIAN/postrm" <<'EOF'
+          #!/bin/sh
+          set -e
+          systemctl daemon-reload || true
+          EOF
+          chmod 0755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm" "$root/DEBIAN/postrm"
+          mkdir -p dist/linux
+          dpkg-deb --root-owner-group --build "$root" "dist/linux/notifyhawinlin_${version}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notifyhawinlin-debian-amd64
+          path: dist/linux/*.deb
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test ./...
+      - run: go vet ./...
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/windows | Out-Null
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          go build -trimpath -ldflags="-s -w" -o dist/windows/notifyhawinlin.exe ./cmd/notifyhawinlin
+          choco install innosetup --no-progress -y
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $compiler packaging/windows/NotifyHAWinLin.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notifyhawinlin-windows-installer
+          path: dist/windows/NotifyHAWinLin-setup.exe
