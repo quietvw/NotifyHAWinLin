@@ -94,7 +94,7 @@ func run(ctx context.Context, path string) error {
 			log.Printf("published %s boot state for %s to %s", operatingSystem, name, topic)
 			break
 		} else {
-			log.Printf("MQTT publish failed: %v; retrying in 10 seconds", err)
+			log.Printf("MQTT publish failed; retrying in 10 seconds")
 		}
 		select {
 		case <-ctx.Done():
