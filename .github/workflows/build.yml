@@ -28,10 +28,11 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then version="0.0.0"; fi
           root="$RUNNER_TEMP/pkg"
-          mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/etc/notifyhawinlin" "$root/lib/systemd/system"
+          mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/etc/notifyhawinlin" "$root/lib/systemd/system" "$root/usr/share/applications"
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$root/usr/bin/notifyhawinlin" ./cmd/notifyhawinlin
           cp config.example.json "$root/etc/notifyhawinlin/config.json"
           cp packaging/linux/notifyhawinlin.service "$root/lib/systemd/system/notifyhawinlin.service"
+          cp packaging/linux/notifyhawinlin.desktop "$root/usr/share/applications/notifyhawinlin.desktop"
           chmod 0755 "$root/usr/bin/notifyhawinlin"
           chmod 0600 "$root/etc/notifyhawinlin/config.json"
           cat >"$root/DEBIAN/control" <<EOF
@@ -52,6 +53,7 @@ jobs:
           fi
           chown root:notifyhawinlin /etc/notifyhawinlin/config.json
           chmod 0640 /etc/notifyhawinlin/config.json
+          chmod 0755 /usr/share/applications/notifyhawinlin.desktop
           systemctl daemon-reload
           systemctl enable --now notifyhawinlin.service
           EOF

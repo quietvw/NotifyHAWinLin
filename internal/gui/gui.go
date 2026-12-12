@@ -100,6 +100,8 @@ func NewHandler(configPath string, controller Controller, token string) http.Han
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		_ = page.Execute(w, struct{ Token string }{Token: token})
@@ -125,6 +127,10 @@ func NewHandler(configPath string, controller Controller, token string) http.Han
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&cfg); err != nil {
 			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		if err := decoder.Decode(&struct{}{}); err != io.EOF {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("expected a single JSON object"))
 			return
 		}
 		if err := config.Save(configPath, cfg); err != nil {

@@ -20,8 +20,12 @@ Source: "..\..\dist\windows\notifyhawinlin.exe"; DestDir: "{app}"; Flags: ignore
 Source: "..\..\config.example.json"; DestDir: "{commonappdata}\NotifyHAWinLin"; DestName: "config.json"; Flags: onlyifdoesntexist
 
 [Run]
+Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\NotifyHAWinLin"" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F"; Flags: runhidden waituntilterminated
 Filename: "{sys}\icacls.exe"; Parameters: """{commonappdata}\NotifyHAWinLin\config.json"" /inheritance:r /grant:r *S-1-5-18:F *S-1-5-32-544:F"; Flags: runhidden waituntilterminated
 Filename: "{app}\notifyhawinlin.exe"; Parameters: "--install-service"; Flags: runhidden waituntilterminated
+
+[Icons]
+Name: "{autoprograms}\NotifyHAWinLin\Configure NotifyHAWinLin"; Filename: "{app}\notifyhawinlin.exe"; Parameters: "--gui"; WorkingDir: "{app}"
 
 [UninstallRun]
 Filename: "{app}\notifyhawinlin.exe"; Parameters: "--uninstall-service"; Flags: runhidden waituntilterminated

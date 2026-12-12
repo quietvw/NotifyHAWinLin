@@ -97,8 +97,10 @@ func Save(path string, cfg Config) error {
 		return fmt.Errorf("create config directory: %w", err)
 	}
 	mode := os.FileMode(0600)
-	if existing, err := os.Stat(path); err == nil {
-		mode = existing.Mode().Perm()
+	var existingInfo os.FileInfo
+	if info, err := os.Stat(path); err == nil {
+		existingInfo = info
+		mode = info.Mode().Perm()
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("inspect config: %w", err)
 	}
@@ -108,6 +110,12 @@ func Save(path string, cfg Config) error {
 	}
 	tempPath := temp.Name()
 	defer os.Remove(tempPath)
+	if existingInfo != nil {
+		if err := preserveOwnership(temp, existingInfo); err != nil {
+			temp.Close()
+			return fmt.Errorf("preserve config ownership: %w", err)
+		}
+	}
 	if err := temp.Chmod(mode); err != nil {
 		temp.Close()
 		return fmt.Errorf("set config permissions: %w", err)

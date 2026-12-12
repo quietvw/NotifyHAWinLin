@@ -1,7 +1,6 @@
 package gui
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -111,9 +110,5 @@ func TestHandlerPageUsesTokenQuery(t *testing.T) {
 	}
 	if !strings.Contains(response.Body.String(), `content="secret"`) {
 		t.Fatal("page did not include API token")
-	}
-	var decoded map[string]string
-	if err := json.Unmarshal([]byte(`{"ok":"yes"}`), &decoded); err != nil {
-		t.Fatal(err)
 	}
 }

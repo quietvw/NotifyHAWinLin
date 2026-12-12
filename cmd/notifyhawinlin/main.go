@@ -86,12 +86,11 @@ func run(ctx context.Context, path string) error {
 	if topic == "" {
 		topic = "notifyhawinlin/" + config.TopicSegment(name) + "/state"
 	}
-	payload, err := statePayload(name, operatingSystem, time.Now())
-	if err != nil {
-		return fmt.Errorf("encode state: %w", err)
-	}
-
 	for {
+		payload, err := statePayload(name, operatingSystem, time.Now())
+		if err != nil {
+			return fmt.Errorf("encode state: %w", err)
+		}
 		if err := mqtt.Publish(cfg, topic, payload); err == nil {
 			log.Printf("published %s boot state for %s to %s", operatingSystem, name, topic)
 			break
