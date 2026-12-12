@@ -1,0 +1,19 @@
+[Unit]
+Description=Notify Home Assistant which operating system this computer booted into
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=notifyhawinlin
+Group=notifyhawinlin
+ExecStart=/usr/bin/notifyhawinlin --config /etc/notifyhawinlin/config.json
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
