@@ -37,34 +37,14 @@ func Load(path string) (Config, error) {
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return Config{}, fmt.Errorf("decode config %q: expected a single JSON object", path)
 	}
-	if cfg.BrokerHost == "" {
-		return Config{}, fmt.Errorf("broker_host must be set in %q", path)
+	if err := Validate(cfg); err != nil {
+		return Config{}, err
 	}
 	if cfg.BrokerPort == 0 {
 		cfg.BrokerPort = 1883
 		if cfg.TLS {
 			cfg.BrokerPort = 8883
 		}
-	}
-	if cfg.BrokerPort < 1 || cfg.BrokerPort > 65535 {
-		return Config{}, fmt.Errorf("broker_port must be between 1 and 65535")
-	}
-	if cfg.Username == "" && cfg.Password != "" {
-		return Config{}, fmt.Errorf("username must be set when password is configured")
-	}
-	for name, value := range map[string]string{
-		"client_id":     cfg.ClientID,
-		"computer_name": cfg.ComputerName,
-		"topic":         cfg.Topic,
-		"username":      cfg.Username,
-		"password":      cfg.Password,
-	} {
-		if len(value) > 65535 {
-			return Config{}, fmt.Errorf("%s exceeds the MQTT maximum of 65535 bytes", name)
-		}
-	}
-	if cfg.Topic != "" && (strings.ContainsAny(cfg.Topic, "#+") || strings.ContainsRune(cfg.Topic, 0)) {
-		return Config{}, fmt.Errorf("topic must be a publish topic and cannot contain wildcards")
 	}
 	if cfg.ClientID == "" {
 		host, err := os.Hostname()
@@ -74,6 +54,79 @@ func Load(path string) (Config, error) {
 		cfg.ClientID = "notifyhawinlin-" + TopicSegment(host)
 	}
 	return cfg, nil
+}
+
+func Validate(cfg Config) error {
+	if cfg.BrokerHost == "" {
+		return fmt.Errorf("broker_host must be set")
+	}
+	if cfg.BrokerPort != 0 && (cfg.BrokerPort < 1 || cfg.BrokerPort > 65535) {
+		return fmt.Errorf("broker_port must be between 1 and 65535")
+	}
+	if cfg.Username == "" && cfg.Password != "" {
+		return fmt.Errorf("username must be set when password is configured")
+	}
+	for name, value := range map[string]string{
+		"client_id":     cfg.ClientID,
+		"computer_name": cfg.ComputerName,
+		"topic":         cfg.Topic,
+		"username":      cfg.Username,
+		"password":      cfg.Password,
+	} {
+		if len(value) > 65535 {
+			return fmt.Errorf("%s exceeds the MQTT maximum of 65535 bytes", name)
+		}
+	}
+	if cfg.Topic != "" && (strings.ContainsAny(cfg.Topic, "#+") || strings.ContainsRune(cfg.Topic, 0)) {
+		return fmt.Errorf("topic must be a publish topic and cannot contain wildcards")
+	}
+	return nil
+}
+
+func Save(path string, cfg Config) error {
+	if err := Validate(cfg); err != nil {
+		return err
+	}
+	contents, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode config: %w", err)
+	}
+	contents = append(contents, '\n')
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0750); err != nil {
+		return fmt.Errorf("create config directory: %w", err)
+	}
+	mode := os.FileMode(0600)
+	if existing, err := os.Stat(path); err == nil {
+		mode = existing.Mode().Perm()
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("inspect config: %w", err)
+	}
+	temp, err := os.CreateTemp(dir, ".config-*.json")
+	if err != nil {
+		return fmt.Errorf("create temporary config: %w", err)
+	}
+	tempPath := temp.Name()
+	defer os.Remove(tempPath)
+	if err := temp.Chmod(mode); err != nil {
+		temp.Close()
+		return fmt.Errorf("set config permissions: %w", err)
+	}
+	if _, err := temp.Write(contents); err != nil {
+		temp.Close()
+		return fmt.Errorf("write config: %w", err)
+	}
+	if err := temp.Sync(); err != nil {
+		temp.Close()
+		return fmt.Errorf("flush config: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("close config: %w", err)
+	}
+	if err := os.Rename(tempPath, path); err != nil {
+		return fmt.Errorf("replace config: %w", err)
+	}
+	return nil
 }
 
 func DefaultPath() string {

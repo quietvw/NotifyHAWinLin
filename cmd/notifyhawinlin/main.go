@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/quietvw/NotifyHAWinLin/internal/config"
+	"github.com/quietvw/NotifyHAWinLin/internal/gui"
 	"github.com/quietvw/NotifyHAWinLin/internal/mqtt"
 	"github.com/quietvw/NotifyHAWinLin/internal/service"
 )
@@ -21,6 +22,7 @@ func main() {
 	configPath := flag.String("config", "", "path to the JSON configuration file")
 	installService := flag.Bool("install-service", false, "install and start the Windows service")
 	uninstallService := flag.Bool("uninstall-service", false, "stop and remove the Windows service")
+	openGUI := flag.Bool("gui", false, "open the configuration and service management GUI")
 	flag.Parse()
 
 	if *installService {
@@ -29,6 +31,10 @@ func main() {
 	}
 	if *uninstallService {
 		exitOnError(service.Uninstall())
+		return
+	}
+	if *openGUI {
+		exitOnError(gui.Run())
 		return
 	}
 
@@ -80,11 +86,7 @@ func run(ctx context.Context, path string) error {
 	if topic == "" {
 		topic = "notifyhawinlin/" + config.TopicSegment(name) + "/state"
 	}
-	payload, err := json.Marshal(map[string]string{
-		"computer_name":    name,
-		"operating_system": operatingSystem,
-		"state":            "online",
-	})
+	payload, err := statePayload(name, operatingSystem, time.Now())
 	if err != nil {
 		return fmt.Errorf("encode state: %w", err)
 	}
@@ -105,6 +107,15 @@ func run(ctx context.Context, path string) error {
 
 	<-ctx.Done()
 	return nil
+}
+
+func statePayload(name, operatingSystem string, communicatedAt time.Time) ([]byte, error) {
+	return json.Marshal(map[string]string{
+		"computer_name":      name,
+		"operating_system":   operatingSystem,
+		"state":              "online",
+		"last_communication": communicatedAt.UTC().Format(time.RFC3339),
+	})
 }
 
 func exitOnError(err error) {

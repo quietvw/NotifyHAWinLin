@@ -5,9 +5,11 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
@@ -92,6 +94,95 @@ func Uninstall() error {
 	defer service.Close()
 	_, _ = service.Control(svc.Stop)
 	return service.Delete()
+}
+
+func Status() (string, error) {
+	manager, err := mgr.Connect()
+	if err != nil {
+		return "", err
+	}
+	defer manager.Disconnect()
+	service, err := manager.OpenService(serviceName)
+	if err != nil {
+		return "not installed", nil
+	}
+	defer service.Close()
+	status, err := service.Query()
+	if err != nil {
+		return "", err
+	}
+	switch status.State {
+	case svc.Running:
+		return "running", nil
+	case svc.StartPending:
+		return "starting", nil
+	case svc.StopPending:
+		return "stopping", nil
+	case svc.Stopped:
+		return "stopped", nil
+	default:
+		return fmt.Sprintf("state %d", status.State), nil
+	}
+}
+
+func Start() error {
+	manager, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer manager.Disconnect()
+	service, err := manager.OpenService(serviceName)
+	if err != nil {
+		return err
+	}
+	defer service.Close()
+	return service.Start()
+}
+
+func Stop() error {
+	manager, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer manager.Disconnect()
+	service, err := manager.OpenService(serviceName)
+	if err != nil {
+		return err
+	}
+	defer service.Close()
+	_, err = service.Control(svc.Stop)
+	return err
+}
+
+func Restart() error {
+	if err := Stop(); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		state, err := Status()
+		if err != nil {
+			return err
+		}
+		if state == "stopped" {
+			return Start()
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("timed out waiting for service to stop")
+}
+
+func Logs() (string, error) {
+	base := os.Getenv("ProgramData")
+	if base == "" {
+		base = `C:\ProgramData`
+	}
+	path := base + `\NotifyHAWinLin\notifyhawinlin.log`
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return string(contents), nil
 }
 
 type serviceHandler struct {

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="api-token" content="{{.Token}}">
+  <title>NotifyHAWinLin</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>NotifyHAWinLin</h1>
+        <p>MQTT configuration and service status</p>
+      </div>
+      <div class="status">
+        <span id="status-dot"></span>
+        <strong id="service-status">Loading…</strong>
+      </div>
+    </header>
+
+    <section class="service-controls">
+      <button id="start-service" type="button">Start service</button>
+      <button id="stop-service" class="secondary" type="button">Stop service</button>
+      <button id="restart-service" class="secondary" type="button">Restart service</button>
+      <span id="notice" role="status"></span>
+    </section>
+
+    <section>
+      <h2>MQTT settings</h2>
+      <form id="config-form">
+        <label>Broker host<input name="broker_host" required autocomplete="off"></label>
+        <label>Broker port<input name="broker_port" type="number" min="1" max="65535"></label>
+        <label>Username<input name="username" autocomplete="username"></label>
+        <label>Password<input name="password" type="password" autocomplete="new-password"></label>
+        <label>Computer name<input name="computer_name" autocomplete="off" placeholder="Use this computer's hostname"></label>
+        <label>MQTT topic<input name="topic" autocomplete="off" placeholder="Generated from computer name"></label>
+        <label>Client ID<input name="client_id" autocomplete="off" placeholder="Generated automatically"></label>
+        <label class="checkbox"><input name="tls" type="checkbox"> Use TLS</label>
+        <button type="submit">Save settings</button>
+      </form>
+    </section>
+
+    <section>
+      <div class="section-title">
+        <h2>Service logs</h2>
+        <button id="refresh-logs" class="secondary" type="button">Refresh logs</button>
+      </div>
+      <pre id="logs">Loading logs…</pre>
+    </section>
+  </main>
+</body>
+</html>
