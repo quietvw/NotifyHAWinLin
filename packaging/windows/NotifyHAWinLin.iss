@@ -24,3 +24,16 @@ Filename: "{app}\notifyhawinlin.exe"; Parameters: "--install-service"; Flags: ru
 
 [UninstallRun]
 Filename: "{app}\notifyhawinlin.exe"; Parameters: "--uninstall-service"; Flags: runhidden waituntilterminated
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  if RegKeyExists(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Services\NotifyHAWinLin') then
+  begin
+    Exec(ExpandConstant('{sys}\sc.exe'), 'stop NotifyHAWinLin', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(12000);
+  end;
+end;

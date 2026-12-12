@@ -54,7 +54,16 @@ func Install() error {
 		if err != nil {
 			return err
 		}
-		if err := service.UpdateConfig(cfg); err != nil {
+		existingConfig, err := service.Config()
+		if err != nil {
+			service.Close()
+			return err
+		}
+		existingConfig.BinaryPathName = executable
+		existingConfig.DisplayName = cfg.DisplayName
+		existingConfig.Description = cfg.Description
+		existingConfig.StartType = cfg.StartType
+		if err := service.UpdateConfig(existingConfig); err != nil {
 			service.Close()
 			return err
 		}
