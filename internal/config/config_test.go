@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -64,8 +65,10 @@ func TestSavePreservesPermissionsAndWritesLoadableConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := info.Mode().Perm(); got != 0640 {
-		t.Fatalf("config permissions = %04o, want 0640", got)
+	if runtime.GOOS != "windows" {
+		if got := info.Mode().Perm(); got != 0640 {
+			t.Fatalf("config permissions = %04o, want 0640", got)
+		}
 	}
 }
 
